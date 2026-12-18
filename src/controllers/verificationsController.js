@@ -5,9 +5,11 @@ const { relay } = require('../utils/relay');
 // Maid verification queue (Maid Partners page). Maid service owns the data;
 // this adds each maid's name from identity-profiles for the panel.
 
+// state: 'all' (default), 'awaiting' (not yet reviewed) or 'rejected'.
 const pendingQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  state: schemas.oneOf(['all', 'awaiting', 'rejected'], 'State').default('all'),
 });
 
 const verificationParamSchema = z.object({
@@ -25,6 +27,9 @@ const approveVerificationSchema = z.object({
       }),
     )
     .default([]),
+  // Why the maid is rejected; the maid service keeps it only when
+  // isIdentityVerified is false.
+  rejectionReason: z.string().trim().min(3).max(500).optional(),
 });
 
 const nameOf = (profile) => {
@@ -34,7 +39,7 @@ const nameOf = (profile) => {
 
 const listPending = async (req, res, next) => {
   try {
-    const result = await upstream.maid.get('/internal/verifications/pending', req.query);
+    const result = await upstream.maid.get('/internal/verifications/pending', req.validated);
     if (!result.ok) return relay(res, result);
 
     const { maids = [], total = 0, page = 1, limit = 20 } = result.data || {};
