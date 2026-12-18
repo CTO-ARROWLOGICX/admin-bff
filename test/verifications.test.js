@@ -46,6 +46,36 @@ describe('approveVerificationSchema', () => {
     const result = verifications.approveVerificationSchema.parse({ isIdentityVerified: false, activeStatus: 'on-hold' });
     expect(result.documentStatus).toEqual([]);
   });
+  it('accepts a rejection reason of 3 to 500 characters', () => {
+    const body = { isIdentityVerified: false, activeStatus: 'on-hold' };
+    expect(verifications.approveVerificationSchema.parse({ ...body, rejectionReason: ' Blurry selfie ' }).rejectionReason).toBe(
+      'Blurry selfie',
+    );
+    expect(verifications.approveVerificationSchema.safeParse({ ...body, rejectionReason: 'no' }).success).toBe(false);
+    expect(verifications.approveVerificationSchema.safeParse({ ...body, rejectionReason: 'x'.repeat(501) }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('pendingQuerySchema', () => {
+  it('defaults state to all and accepts awaiting and rejected only', () => {
+    expect(verifications.pendingQuerySchema.parse({}).state).toBe('all');
+    expect(verifications.pendingQuerySchema.parse({ state: 'rejected' }).state).toBe('rejected');
+    expect(verifications.pendingQuerySchema.safeParse({ state: 'maybe' }).success).toBe(false);
+  });
+
+  it('passes the state on to the maid service', async () => {
+    upstream.maid.get.mockResolvedValue({ ok: true, data: { maids: [], total: 0, page: 1, limit: 20 } });
+
+    await verifications.listPending({ validated: { page: 1, limit: 20, state: 'rejected' } }, mockRes(), jest.fn());
+
+    expect(upstream.maid.get).toHaveBeenCalledWith('/internal/verifications/pending', {
+      page: 1,
+      limit: 20,
+      state: 'rejected',
+    });
+  });
 });
 
 describe('listPending', () => {
@@ -59,7 +89,7 @@ describe('listPending', () => {
       data: { profiles: { [UUID]: { firstName: 'Anita', lastName: 'Rao', name: null } } },
     });
     const res = mockRes();
-    await verifications.listPending({ query: { page: '1' } }, res, jest.fn());
+    await verifications.listPending({ validated: { page: 1, limit: 20, state: 'all' } }, res, jest.fn());
     const body = res.json.mock.calls[0][0];
     expect(body.data.maids[0].user).toEqual({ _id: UUID, name: 'Anita Rao' });
     expect(body.data.total).toBe(1);
@@ -68,7 +98,7 @@ describe('listPending', () => {
   it('relays the maid service error unchanged', async () => {
     upstream.maid.get.mockResolvedValue({ ok: false, status: 502, data: null, message: 'down', error: null });
     const res = mockRes();
-    await verifications.listPending({ query: {} }, res, jest.fn());
+    await verifications.listPending({ validated: { page: 1, limit: 20, state: 'all' } }, res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(502);
   });
 });
