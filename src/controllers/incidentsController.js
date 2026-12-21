@@ -1,6 +1,7 @@
 const { sendResponse, schemas, z } = require('@zafabit/service-kit');
 const upstream = require('../utils/upstream');
 const { relay } = require('../utils/relay');
+const sosStream = require('../realtime/sosStream');
 
 // SOS incidents for the admin Support dashboard. support-trust owns the data;
 // this adds names from identity-profiles and shapes each row for the panel.
@@ -71,4 +72,49 @@ const resolveIncident = async (req, res, next) => {
   }
 };
 
-module.exports = { listQuerySchema, idParamSchema, toPanel, formatLocation, listIncidents, resolveIncident };
+// GET /events/sos — the panel's live SOS stream (Server-Sent Events).
+const streamSos = (req, res) => sosStream.subscribe(req, res);
+
+// What support-trust sends for a new SOS: the incident as /internal/incidents lists it.
+const sosEventSchema = z.object({
+  incident: z
+    .object({
+      _id: z.string().min(1),
+      incidentId: z.string().min(1),
+      userId: z.string().nullable().optional(),
+    })
+    .passthrough(),
+});
+
+/**
+ * @route POST /internal/events/sos   (support-trust only)
+ * Shapes a new SOS like a row of the incident list and pushes it to every
+ * open panel. A name lookup that fails never holds the alert back.
+ */
+const pushSos = async (req, res, next) => {
+  try {
+    const { incident } = req.validated;
+    let names = {};
+    try {
+      names = await namesFor([incident.userId]);
+    } catch (err) {
+      if (req.log) req.log.warn({ err: err && err.message }, 'SOS alert sent without a name');
+    }
+    const delivered = sosStream.broadcast('sos', toPanel(incident, names));
+    return sendResponse(res, 202, 'SOS alert sent to the panel.', { delivered });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+module.exports = {
+  listQuerySchema,
+  idParamSchema,
+  sosEventSchema,
+  toPanel,
+  formatLocation,
+  listIncidents,
+  resolveIncident,
+  streamSos,
+  pushSos,
+};

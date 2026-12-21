@@ -159,6 +159,8 @@ router.get(
   validate(incidents.listQuerySchema, 'query'),
   incidents.listIncidents,
 );
+// Live SOS alerts: an open stream the panel listens on (see realtime/sosStream).
+router.get('/events/sos', allowRoles(SUPER, SUPPORT), incidents.streamSos);
 router.patch(
   '/incidents/:id/resolve',
   allowRoles(SUPER, SUPPORT),
