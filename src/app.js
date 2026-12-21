@@ -9,6 +9,7 @@ const {
 } = require('@zafabit/service-kit');
 const { UpstreamError } = require('./utils/upstream');
 const adminRoutes = require('./routes/adminRoutes');
+const internalRoutes = require('./routes/internalRoutes');
 
 const app = express();
 
@@ -20,6 +21,10 @@ app.use(httpLogger('admin-bff'));
 app.get('/health', (req, res) =>
   sendResponse(res, 200, 'Admin BFF is running.', { service: 'admin-bff', version: '0.1.0' }),
 );
+
+// Service-to-service (support-trust's SOS alerts). Before adminRoutes, whose
+// admin login check would otherwise refuse it. The gateway never routes /internal.
+app.use('/internal', internalRoutes);
 
 // The gateway strips its `/admin` mount prefix, so routes are mounted at `/`.
 app.use('/', adminRoutes);
