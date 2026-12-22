@@ -28,6 +28,7 @@ const BASES = {
   maid: env.MAID_SERVICE_URL,
   'booking-engine': env.BOOKING_ENGINE_SERVICE_URL,
   'support-trust': env.SUPPORT_TRUST_SERVICE_URL,
+  notifications: env.NOTIFICATIONS_SERVICE_URL,
 };
 
 // Multipart uploads (service images) are piped through untouched — the owning
@@ -90,13 +91,17 @@ const client = (service) => ({
   patch: (pathname, body) => call(service, 'PATCH', pathname, { body }),
   del: (pathname, query) => call(service, 'DELETE', pathname, { query }),
   // Relay the inbound admin request (method, query, JSON or multipart body,
-  // locale) to `pathname` on this service.
-  forward: (pathname, req) => {
+  // locale) to `pathname` on this service. `asCaller` also passes their token,
+  // for a route that answers for whoever is signed in.
+  forward: (pathname, req, { asCaller = false } = {}) => {
     const multipart = /^multipart\//i.test(req.headers['content-type'] || '');
     const hasBody = !['GET', 'HEAD', 'DELETE'].includes(req.method);
     return call(service, req.method, pathname, {
       query: req.query,
-      headers: req.headers.locale ? { locale: String(req.headers.locale) } : {},
+      headers: {
+        ...(req.headers.locale ? { locale: String(req.headers.locale) } : {}),
+        ...(asCaller ? { authorization: req.headers.authorization } : {}),
+      },
       ...(hasBody && multipart ? { stream: { req } } : {}),
       ...(hasBody && !multipart ? { body: req.body || {} } : {}),
     });
@@ -110,5 +115,6 @@ module.exports = {
   maid: client('maid'),
   booking: client('booking-engine'),
   support: client('support-trust'),
+  notifications: client('notifications'),
   UpstreamError,
 };
