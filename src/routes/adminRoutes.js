@@ -10,6 +10,7 @@ const sos = require('../controllers/sosConfigController');
 const verifications = require('../controllers/verificationsController');
 const incidents = require('../controllers/incidentsController');
 const bookings = require('../controllers/bookingsController');
+const notifications = require('../controllers/notificationsController');
 const {
   listUsersQuerySchema,
   userIdParamSchema,
@@ -123,6 +124,22 @@ router.get('/shared/services/:id', allowRoles(...ALL_ADMINS), serviceId, catalog
 router.post('/shared/services', allowRoles(...ALL_ADMINS), catalogue.createService);
 router.put('/shared/services/:id', allowRoles(...ALL_ADMINS), serviceId, catalogue.updateService);
 router.delete('/shared/services/:id', allowRoles(...ALL_ADMINS), serviceId, catalogue.deleteService);
+
+// The services pinned to the app's Featured section (the star on each service).
+router.get('/shared/featured-services', allowRoles(...ALL_ADMINS), catalogue.listFeatured);
+router.post('/shared/featured-services', allowRoles(...ALL_ADMINS), catalogue.createFeatured);
+router.put('/shared/featured-services/:id', allowRoles(...ALL_ADMINS), serviceId, catalogue.updateFeatured);
+router.delete('/shared/featured-services/:id', allowRoles(...ALL_ADMINS), serviceId, catalogue.deleteFeatured);
+
+// --- The bell: the signed-in admin's own notifications ------------------------
+router.get('/notifications', allowRoles(...ALL_ADMINS), notifications.list);
+router.patch('/notifications/read-all', allowRoles(...ALL_ADMINS), notifications.markAllRead);
+router.patch(
+  '/notifications/:id/read',
+  allowRoles(...ALL_ADMINS),
+  validate(notifications.notificationIdSchema, 'params'),
+  notifications.markRead,
+);
 
 // --- Booking config (settings screen) ----------------------------------------
 router.get('/config/booking', allowRoles(SUPER, OPERATIONS), catalogue.getBookingConfig);

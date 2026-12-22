@@ -25,6 +25,7 @@ const env = loadEnv(
     MAID_SERVICE_URL: serviceUrl('http://localhost:4003'),
     BOOKING_ENGINE_SERVICE_URL: serviceUrl('http://localhost:4005'),
     SUPPORT_TRUST_SERVICE_URL: serviceUrl('http://localhost:4011'),
+    NOTIFICATIONS_SERVICE_URL: serviceUrl('http://localhost:4010'),
   },
   { name: 'admin-bff' },
 );
